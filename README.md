@@ -1,36 +1,43 @@
-# Kansō for JetBrains IDEs
+# ![Kansō for JetBrains IDEs](screenshots/kanso.webp)
+
+Three dark themes and one light theme, generated from
+[kanso.nvim](https://github.com/webhooked/kanso.nvim). Each extends JetBrains'
+Islands UI and selects a matching editor color scheme. Requires IntelliJ
+Platform 2025.3 (build 253) or later.
+
+[Download the plugin](https://github.com/midsorbet/kanso-jetbrains/releases/latest) ·
+[Install](#install) · [How the colors are made](#how-the-colors-are-made)
 
 > [!WARNING]
 > **This project is entirely vibecoded.**
 >
-> An LLM (Anthropic Claude, through the OMP coding agent) wrote all of the
-> code, tests, and documentation. The owner only steered it and looked at the
-> result in an IDE. Nobody has reviewed the code line by line. The tests check
-> the named properties and nothing more. Use it at your own risk; see
+> LLMs (Anthropic Claude and OpenAI Codex, through the OMP coding agent)
+> wrote the code, tests, and documentation. The owner steered the work and
+> looked at the result in an IDE. Nobody has reviewed the code line by line.
+> The tests check only the named properties. Use it at your own risk; see
 > [LICENSE](LICENSE) for the provenance record and the LLM disclaimer.
 
-UI themes and editor color schemes for IntelliJ-based IDEs, generated from
-[kanso.nvim](https://github.com/webhooked/kanso.nvim):
+## Themes
 
-| Theme | Kind | Editor scheme |
-| --- | --- | --- |
-| Kanso Zen | dark, darkest | Kanso Zen |
-| Kanso Ink | dark | Kanso Ink |
-| Kanso Mist | dark, lightest | Kanso Mist |
-| Kanso Pearl | light | Kanso Pearl |
+Compare the same [Scala file](tests/Swatch.scala) in IntelliJ IDEA 2026.3.1
+(IU-263.8311.190) with Scala 2026.3.33. Select a screenshot to see it at full size.
 
-Each theme extends the Islands theme of the same brightness (IntelliJ 2025.3
-and later) and selects its editor scheme.
+| Kanso Zen · darkest | Kanso Ink · dark |
+| :---: | :---: |
+| [![Kanso Zen with a near-black editor and project tree](screenshots/zen.png)](screenshots/zen.png) | [![Kanso Ink with a charcoal editor and project tree](screenshots/ink.png)](screenshots/ink.png) |
+| **Kanso Mist · lightest dark** | **Kanso Pearl · light** |
+| [![Kanso Mist with a slate editor and project tree](screenshots/mist.png)](screenshots/mist.png) | [![Kanso Pearl with a warm white editor and project tree](screenshots/pearl.png)](screenshots/pearl.png) |
 
 ## Install
 
-```sh
-nix build
-```
+1. Download `kanso-jetbrains-<version>.jar` from the
+   [latest release](https://github.com/midsorbet/kanso-jetbrains/releases/latest).
+2. In **Settings → Plugins**, open the gear menu, choose **Install Plugin from
+   Disk**, and select the JAR. Restart the IDE if prompted.
+3. In **Settings → Appearance & Behavior → Appearance**, choose **Kanso Zen**,
+   **Kanso Ink**, **Kanso Mist**, or **Kanso Pearl**.
 
-`result/kanso-jetbrains-<version>.jar` is the plugin. In the IDE, choose
-Settings > Plugins > gear icon > Install Plugin from Disk, then pick a theme
-under Settings > Appearance & Behavior > Appearance.
+To build from source instead, run `nix build` and install the JAR from `result/`.
 
 ## How the colors are made
 
@@ -39,9 +46,10 @@ under Settings > Appearance & Behavior > Appearance.
   roles for each variant: `ui`, `syn`, `diag`, `diff`, `vcs`, and `term`. The
   `palette` flake check fails when the file differs from the pinned kanso.nvim.
 - `src/kanso_jetbrains/ui_theme.py` redefines the named colors and color ramps
-  that the Islands themes paint with. Parent keys that use a literal color get
-  the Kansō value of the closest ramp color. Text that would fall below 4.5:1 on
-  its background is moved toward Kansō's lightest or darkest color.
+  that the Islands themes paint with. Aliases follow the variant: tabs and tool
+  windows match the editor, and selected buttons use the accent. Literal colors
+  get the Kansō value of the closest ramp color. Text that would fall below
+  4.5:1 on its background is moved toward Kansō's lightest or darkest color.
 - `src/kanso_jetbrains/editor_scheme.py` maps kanso.nvim's highlight groups to
   IntelliJ attributes. Entries of the parent scheme (Default or Darcula, with
   the attributes that bundled plugins add) that the mapping does not cover
@@ -65,9 +73,9 @@ under Settings > Appearance & Behavior > Appearance.
 nix flake check
 ```
 
-The tests do not open an IDE. `src/kanso_jetbrains/intellij.py` follows the
-IDE's theme loading code (`UIThemeBean.kt`, `UITheme.kt`): it merges a theme
-over its parent chain and resolves the color names. `intellij/<build>/` holds
+The flake checks do not open an IDE. `src/kanso_jetbrains/intellij.py` follows
+the IDE's theme loading code (`UIThemeBean.kt`, `UITheme.kt`, `ColorMap.kt`):
+it merges a theme over its parent chain and resolves color names. `intellij/<build>/` holds
 the parent themes and schemes of the pinned IDE build. The tests check that,
 after the merge:
 
@@ -89,18 +97,32 @@ JetBrains' Plugin Verifier checks the plugin against an installed IDE:
 nix run .#verify -- "/Applications/IntelliJ IDEA.app/Contents"
 ```
 
-Look at the themes in the IDE once after a change to the color choices; the
-tests cover correctness, not taste.
+On x86_64 Linux with KVM and an `intellij-lab` checkout at the matching
+IDE and Scala pins, run the optional desktop check:
+
+```sh
+nix build -L --impure -f tests/idea-vm.nix --arg lab ../ide-research/intellij-lab -o result-idea
+```
+
+The isolated NixOS guest opens `tests/Swatch.scala` with an offline Scala SDK
+and switches through all four themes unattended. It waits for code analysis,
+checks for editor errors, and compares the active scheme, Scala keyword color,
+tabs, tool windows, frame, and selected button with the palette.
+
+The gallery uses the resulting 2440 × 1600 screenshots. To refresh it, review
+`result-idea/{zen,ink,mist,pearl}.png` for layout and stray dialogs, then copy
+those four files to `screenshots/`. The images are not part of the plugin JAR.
 
 ## Updating
 
 - kanso.nvim: change the `kanso-nvim` input revision, run
   `nix run .#export-palette`, and review the palette diff.
-- IDE build: run `scripts/update-intellij.sh <build> <IDE home>` with that
-  build installed, set `BUILD` in `src/kanso_jetbrains/intellij.py`, and run the
-  tests. New parent keys show up as test failures if they are not covered. The
-  script also takes the Scala plugin release for that build from the
-  Marketplace; a new Scala key fails the tests until the schemes set it.
+- IDE build: run `scripts/update-intellij.sh <build> <IDE home> [Scala plugin zip]`
+  from the project root. The script checks the installed build and extracts
+  the parent themes and schemes from it. Supply the locked Scala zip to refresh
+  offline, or omit it to download a compatible release from Marketplace.
+  Update `BUILD` in `src/kanso_jetbrains/intellij.py`, retire the old snapshot,
+  and run the checks above. A new Scala key fails the tests until the schemes set it.
 
 ## License
 

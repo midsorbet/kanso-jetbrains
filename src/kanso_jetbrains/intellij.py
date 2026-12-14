@@ -1,13 +1,13 @@
 """IntelliJ's theme loading, reduced to what decides colors.
 
-This follows platform/platform-impl/src/com/intellij/ide/ui/UIThemeBean.kt and
-UITheme.kt of the pinned build (see BUILD): the `ui` section is flattened, a
+This follows UIThemeBean.kt, UITheme.kt and ColorMap.kt in platform/platform-impl
+of the pinned build (see BUILD): the `ui` section is flattened, a
 child is merged over its already-merged parent (parent first, child overrides),
 then names in `colors` are resolved, and `ui` values that name a color take that
 color. An unknown name resolves to transparent, as in the IDE.
 
-The parent theme files in intellij/<BUILD>/ are copied unchanged from
-JetBrains/intellij-community (Apache-2.0) by scripts/update-intellij.sh.
+The parent theme files in intellij/<BUILD>/ are copied unchanged from the
+IDE's platform resources (Apache-2.0) by scripts/update-intellij.sh.
 """
 
 import json
@@ -17,7 +17,7 @@ from xml.etree import ElementTree as ET
 
 from .color import mix
 
-BUILD = "263.7307.200"
+BUILD = "263.8311.190"
 PARENT_DIR = Path(__file__).resolve().parents[2] / "intellij" / BUILD
 
 # themeProvider ids of the bundled themes (intellij.platform.ide.impl.xml).
@@ -101,14 +101,16 @@ def load(theme_id_or_data: str | dict) -> Theme:
 
 
 def resolve_colors(theme: Theme) -> dict[str, str]:
-    """initializeNamedColors: hex values first, then aliases in two passes."""
+    """ColorMap.kt follows aliases in the merged map, bounded by its size for cycles."""
     resolved = {k: v.upper() for k, v in theme.colors.items() if isinstance(v, str) and v.startswith("#")}
-    for _ in range(2):
-        for key, value in theme.colors.items():
-            if key not in resolved and value in resolved:
-                resolved[key] = resolved[value]
-    for key in theme.colors:
-        resolved.setdefault(key, TRANSPARENT)
+    for key, value in theme.colors.items():
+        if key in resolved:
+            continue
+        for _ in range(len(theme.colors)):
+            if value in resolved or value not in theme.colors:
+                break
+            value = theme.colors[value]
+        resolved[key] = resolved.get(value, TRANSPARENT)
     return resolved
 
 

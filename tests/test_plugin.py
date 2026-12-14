@@ -1,4 +1,4 @@
-"""Checks on the themes as IntelliJ 263.7307.200 merges them with its own themes.
+"""Checks on the themes as the pinned IntelliJ build merges them with its own themes.
 
 kanso_jetbrains.intellij follows the IDE's loading code; intellij/<build>/ holds
 the parent themes and schemes of that build. A failure here names the key and
@@ -23,9 +23,6 @@ from kanso_jetbrains.variants import load_variants
 PALETTE = Path(__file__).resolve().parent.parent / "palette" / "kanso.json"
 VARIANTS = load_variants(PALETTE)
 
-# Named colors that the themes reference but leave to the Islands parents.
-PARENT_NAMES = {"popup-bg", "popup-border", "toolbar-selected-bg-active"}
-
 HEX = re.compile(r"#[0-9A-F]{6}([0-9A-F]{2})?")
 
 
@@ -46,11 +43,34 @@ class UiThemeTest(unittest.TestCase):
         # An unknown name resolves to a transparent color in the IDE, with only a log warning.
         for v in VARIANTS:
             theme = ui_theme(v)
-            names = set(theme["colors"]) | PARENT_NAMES
+            colors = intellij.resolve_colors(intellij.load(theme))
             for key, value in list(theme["colors"].items()) + list(flat_ui(theme).items()):
-                if isinstance(value, str):
+                if isinstance(value, str) and not HEX.fullmatch(value):
                     with self.subTest(variant=v.key, key=key):
-                        self.assertTrue(HEX.fullmatch(value) or value in names, value)
+                        self.assertIn(value, colors)
+                        self.assertNotEqual(colors[value], intellij.TRANSPARENT)
+
+    def test_islands_follow_the_editor_and_accent(self):
+        for v in VARIANTS:
+            ui = intellij.resolve_ui(intellij.load(ui_theme(v)))
+            with self.subTest(variant=v.key):
+                self.assertEqual(ui["EditorTabs.background"], v.ui("bg"))
+                self.assertEqual(ui["ToolWindow.background"], v.ui("bg"))
+                self.assertEqual(ui["MainWindow.background"], v.ui("bg_dim"))
+                self.assertEqual(ui["ToolWindow.Button.selectedBackground"], v.brand)
+
+    def test_color_chains_resolve_regardless_of_order(self):
+        theme = intellij.read_theme({
+            "name": "Aliases",
+            "colors": {
+                "surface": "editor", "editor": "layer", "layer": "base", "base": "#ABCDEF80",
+                "broken": "unknown", "a": "b", "b": "a",
+            },
+        })
+        colors = intellij.resolve_colors(theme)
+        self.assertEqual(colors["surface"], "#ABCDEF80")
+        for name in ("broken", "a", "b"):
+            self.assertEqual(colors[name], intellij.TRANSPARENT)
 
     def test_no_stock_color_survives_the_merge(self):
         for v in VARIANTS:

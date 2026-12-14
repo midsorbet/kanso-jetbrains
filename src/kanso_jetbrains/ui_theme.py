@@ -274,43 +274,27 @@ def _nearest(color: str, candidates: dict[str, str]) -> str:
     return min(candidates.items(), key=distance)[0]
 
 
-def _stock_ramp(v: Variant) -> tuple[intellij.Theme, dict[str, str], dict[str, str]]:
-    parent = intellij.load(parent_id(v))
-    stock = intellij.resolve_colors(parent)
-    candidates = {name: color for name, color in stock.items() if RAMP_NAME.fullmatch(name)}
-    return parent, stock, candidates
+def remapped_literals(v: Variant, colors: dict[str, str], explicit: dict) -> tuple[dict, dict]:
+    """Recolor literals in both parent maps, leaving aliases for IDEA to resolve.
 
-
-def remapped_names(v: Variant, colors: dict[str, str]) -> dict[str, str]:
-    """Stock named colors that Kansō does not define (`Gray12`, `Blue6`, ...).
-
-    Each takes the Kansō value of the ramp color closest to its stock value, so no
-    stock color survives through a name."""
-    _, stock, candidates = _stock_ramp(v)
-    return {
-        name: colors[_nearest(value[:7], candidates)] + value[7:]
-        for name, value in stock.items()
-        if name not in colors and value != intellij.TRANSPARENT
-    }
-
-
-def remapped_literals(v: Variant, colors: dict[str, str], explicit: dict) -> dict[str, str]:
-    """Parent `ui` keys that hold a literal color instead of a name.
-
-    Each literal takes the ramp color (`blue-80`, `gray-30`, `white`, ...) that is
-    closest to it in the stock theme, with Kansō's value for that ramp name and
-    the literal's own opacity. This keeps the parent's light/dark structure.
+    Resolving `editor-bg` to a stock gray before remapping it would give every
+    dark variant the same tabs instead of following that variant's `layer-0-bg`.
     """
-    parent, _, candidates = _stock_ramp(v)
+    parent = intellij.load(parent_id(v))
+    ramp = {name: color for name, color in parent.colors.items() if RAMP_NAME.fullmatch(name)}
+
+    def remap(values: dict, overrides: dict) -> dict[str, str]:
+        result = {}
+        for key, value in values.items():
+            if key in overrides or not (isinstance(value, str) and value.startswith("#") and len(value) in (7, 9)):
+                continue
+            name = _nearest(value[:7], ramp)
+            result[key] = colors[name] + value[7:].upper()
+        return result
+
     skip: dict = {}
     intellij.flatten(explicit, "", skip)
-    result = {}
-    for key, value in parent.ui.items():
-        if key in skip or not (isinstance(value, str) and value.startswith("#") and len(value) in (7, 9)):
-            continue
-        name = _nearest(value[:7], candidates)
-        result[key] = colors[name] + value[7:].upper()
-    return result
+    return remap(parent.colors, colors), remap(parent.ui, skip)
 
 
 MIN_TEXT_CONTRAST = 4.5
@@ -341,8 +325,10 @@ def readable_pairs(v: Variant, theme: dict) -> dict[str, str]:
 
 def ui_theme(v: Variant) -> dict:
     colors = named_colors(v)
-    colors |= remapped_names(v, colors)
     explicit = ui_overrides(v)
+    extra_colors, extra_ui = remapped_literals(v, colors, explicit)
+    colors.update(extra_colors)
+    extra_ui.update(explicit)
     theme = {
         "name": v.name,
         "dark": v.dark,
@@ -350,7 +336,7 @@ def ui_theme(v: Variant) -> dict:
         "parentTheme": parent_id(v),
         "editorScheme": f"/schemes/{v.file_stem}.xml",
         "colors": colors,
-        "ui": remapped_literals(v, colors, explicit) | explicit,
+        "ui": extra_ui,
         "icons": {"ColorPalette": icon_palette(v)},
     }
     theme["ui"] |= readable_pairs(v, theme)

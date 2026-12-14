@@ -29,13 +29,11 @@ List. This project identifies it as LicenseRef-VIBE-1.0.
 LLM provenance
 --------------
 
-An LLM wrote all of this project's code, tests, and documentation, steered by
-the owner. Provenance record:
+LLMs wrote the project's code, tests, and documentation, steered by the owner.
+Provenance record (through the OMP coding agent):
 
-- LLM vendor: Anthropic
-- Model name: Claude Opus (anthropic/claude-opus-5-5), run through the OMP
-  coding agent
-- Date: 2026-11-12
+- Anthropic Claude Opus (anthropic/claude-opus-5-5), 2026-11-12
+- OpenAI Codex (openai-codex/gpt-6.3-astra), 2026-12-13
 
 Nobody has reviewed the output line by line. VIBE clause 3 (LLM-generated
 material disclaimer) applies to all of it.

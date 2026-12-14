@@ -1,8 +1,8 @@
 The files in the directories below are unmodified copies of files from
 IntelliJ IDEA, build named by the directory:
 
-- *.theme.json: platform/platform-resources/src/themes/ in
-  https://github.com/JetBrains/intellij-community (tag idea/<build>).
+- *.theme.json: themes/ in lib/intellij.platform.resources.jar of the IDE
+  (platform/platform-resources/src/themes/ in JetBrains/intellij-community).
 - DefaultColorSchemesManager.xml: lib/intellij.platform.resources.jar of the IDE.
 - additional-attributes.json: the additionalTextAttributes files that bundled
   plugins register for the Default and Darcula schemes, collected by
